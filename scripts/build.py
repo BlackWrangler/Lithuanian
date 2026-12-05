@@ -2,7 +2,7 @@
 """Build the vocabulary site from the downloaded CSV.
 
 Usage: python3 scripts/build.py words.csv site/
-Writes site/words.csv, site/words.txt, site/index.html.
+Writes site/words.csv, site/words.txt, site/words.html, site/index.html.
 Extend here later (charts by skill and topic).
 """
 import csv, html, io, shutil, sys
@@ -44,6 +44,20 @@ def main(src, out):
     with open(out + "/words.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
+    items = "\n".join("<li>%s</li>" % html.escape(l) for l in lines)
+    words_page = """<!DOCTYPE html>
+<html lang="lt"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lithuanian vocabulary</title>
+</head><body>
+<ul>
+%s
+</ul>
+</body></html>
+""" % items
+    with open(out + "/words.html", "w", encoding="utf-8") as f:
+        f.write(words_page)
+
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     page = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -54,6 +68,7 @@ def main(src, out):
 <h1>My Lithuanian vocabulary</h1>
 <p>%d words.</p>
 <ul><li><a href="words.txt">words.txt</a> (plain text, one word per line)</li>
+<li><a href="words.html">words.html</a> (the same list as a web page)</li>
 <li><a href="words.csv">words.csv</a> (full table with ratings)</li></ul>
 <p>Last update: %s</p>
 </body></html>
