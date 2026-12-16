@@ -30,8 +30,7 @@ button{margin-top:20px;min-height:44px;padding:0 18px;font:inherit;font-size:16p
 <script>
 {
 const web=["gemini.google.com/share/58a25cee15a91df7b017f994ffbcbba2","gemini.google.com/share/acc5e01a1bfcc949e22755b1f732cade","gemini.google.com/share/3c1a440b21fb2896b63dbe6fbcfb2868","gemini.google.com/share/d1a93deaa63613ff9f930c6a3ba6a651","gemini.google.com/share/8169ec83c6365ad95e41878c68a579d0"];
-const android=/Android/i.test(navigator.userAgent);
-const links=web.map(p=>android?`intent://${p}#Intent;scheme=https;package=com.google.android.apps.bard;S.browser_fallback_url=${encodeURIComponent('https://'+p)};end`:'https://'+p);
+const links=web.map(p=>'https://'+p);
 const KEY='workoutDrillCounts';
 let counts=links.map(()=>0);
 try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))counts=links.map((_,i)=>+s[i]||0)}catch(e){}
