@@ -18,12 +18,25 @@ a{display:flex;align-items:center;gap:16px;min-height:72px;padding:16px 20px;bac
 .c{margin-left:auto;font-size:15px;font-weight:500;white-space:nowrap}
 .c b{font-size:26px;margin-right:4px}
 button{margin-top:20px;min-height:44px;padding:0 18px;font:inherit;font-size:16px;border:2px solid var(--acc);background:transparent;color:var(--ink);border-radius:10px;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}
+.bar span{font-size:15px;margin-right:4px}
+.bar button,.pager button{margin:0;min-height:40px;padding:0 14px}
+.bar button[aria-pressed=true]{background:var(--acc);color:#fff}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.pager button:disabled{opacity:.35}
+#timer{margin:0 0 16px;padding:14px 18px;border-radius:14px;background:var(--acc);color:#fff;font-size:20px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#timer[hidden]{display:none}
+#timer button{margin:0;color:#fff;border-color:#fff;min-height:40px}
+#timer.done{background:#d33}
 </style>
 </head>
 <body>
 <main>
 <header><h1>Workout drills</h1><div class="total"><b id="tot">0</b>opens in total</div></header>
+<div class="bar" id="modes"><span>Repeat timer:</span></div>
+<div id="timer" hidden><span id="tleft"></span><button id="tstop" type="button">Stop</button></div>
 <ol id="list"></ol>
+<div class="pager"><button id="prev" type="button">‹ Prev</button><span id="pg"></span><button id="next" type="button">Next ›</button></div>
 <button id="reset" type="button">Reset counters</button>
 <p id="confirm" hidden>Tap again to reset all counters.</p>
 </main>
@@ -39,27 +52,63 @@ const drills=[
 ["lagamino","https://gemini.google.com/app/ff4eadd80bc42f6a"],
 ["klausimo","https://gemini.google.com/app/d4b074b7e0c035af"]
 ];
+const PER=5;
+// Repeat timer choices in seconds (0 = off). See README for why these lengths.
+const MODES=[[0,"Off"],[45,"45 s"],[90,"90 s"],[180,"3 min"]];
 // Counts are stored per link, so adding or moving drills keeps them.
-// An older save (a list in drill order) is read by position once.
-const KEY='workoutDrillCounts2';
+const KEY='workoutDrillCounts2',MKEY='workoutTimerMode',TKEY='workoutTimerEnd';
 let counts={};
 try{const s=JSON.parse(localStorage.getItem(KEY));
 if(Array.isArray(s))s.forEach((n,i)=>{if(drills[i])counts[drills[i][1]]=+n||0});
 else if(s&&typeof s==='object')for(const k in s)counts[k]=+s[k]||0}catch(e){}
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 const cnt=u=>counts[u]||0;
-const list=document.getElementById('list'),tot=document.getElementById('tot');
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(counts))}catch(e){}};
-// Fewest opens first; ties keep the order above.
+const $=id=>document.getElementById(id);
+const list=$('list'),tot=$('tot');
+const save=()=>put(KEY,JSON.stringify(counts));
+let page=0;
+// Fewest opens first; ties keep the order above. 5 per page.
 // After a tap the list re-sorts half a second later, so the tapped link is left alone while it opens.
 const paint=()=>{
 const order=drills.map((d,i)=>[d,i]).sort((x,y)=>cnt(x[0][1])-cnt(y[0][1])||x[1]-y[1]).map(x=>x[0]);
-list.innerHTML=order.map(([w,u],i)=>`<li><a href="${u}" data-u="${u}"><span class="n">${i+1}</span>${w}<span class="c"><b>${cnt(u)}</b>×</span></a></li>`).join('');
+const pages=Math.ceil(order.length/PER);page=Math.min(page,pages-1);
+list.innerHTML=order.slice(page*PER,page*PER+PER).map(([w,u],i)=>`<li><a href="${u}" data-u="${u}" data-w="${w}"><span class="n">${page*PER+i+1}</span>${w}<span class="c"><b>${cnt(u)}</b>×</span></a></li>`).join('');
 tot.textContent=drills.reduce((a,d)=>a+cnt(d[1]),0);
+$('pg').textContent=`Page ${page+1} of ${pages}`;$('prev').disabled=page==0;$('next').disabled=page>=pages-1;
 };
-list.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const u=a.dataset.u;counts[u]=cnt(u)+1;save();a.querySelector('.c b').textContent=cnt(u);tot.textContent=+tot.textContent+1;setTimeout(paint,500)});
-const rb=document.getElementById('reset'),cf=document.getElementById('confirm');let armed=false;
-rb.addEventListener('click',()=>{if(!armed){armed=true;cf.hidden=false;rb.textContent='Yes, reset';return}counts={};save();paint();armed=false;cf.hidden=true;rb.textContent='Reset counters'});
-paint();
+$('prev').onclick=()=>{page--;paint()};$('next').onclick=()=>{page++;paint()};
+
+// Timer: the end time is saved, so it survives switching to Gemini and back.
+// While you are in Gemini, a phone notification (with vibration) says when time is up.
+let mode=+get(MKEY)||0,tick=null,alarm=null,sw=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('workout-sw.js').then(()=>navigator.serviceWorker.ready).then(r=>sw=r).catch(()=>{});
+const modes=$('modes');
+modes.insertAdjacentHTML('beforeend',MODES.map(([s,l])=>`<button type="button" data-s="${s}">${l}</button>`).join(''));
+const paintModes=()=>modes.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===mode));
+modes.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=+b.dataset.s;put(MKEY,mode);paintModes();
+if(mode&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()});
+const beep=()=>{try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;o.connect(g);g.connect(c.destination);g.gain.value=.2;o.start();o.stop(c.currentTime+.6)}catch(e){}if(navigator.vibrate)navigator.vibrate([300,150,300])};
+const ring=w=>{beep();if(sw&&'Notification' in window&&Notification.permission==='granted')sw.showNotification('Time is up',{body:`${w}: move on to the next drill`,tag:'drill',renotify:true,vibrate:[300,150,300,150,300]})};
+const showTimer=()=>{
+clearInterval(tick);clearTimeout(alarm);
+let t;try{t=JSON.parse(get(TKEY))}catch(e){}
+const box=$('timer');if(!t){box.hidden=true;return}
+box.hidden=false;
+const upd=()=>{const left=Math.ceil((t.end-Date.now())/1000);
+if(left>0){box.classList.remove('done');$('tleft').textContent=`${t.w}: ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} left`}
+else{box.classList.add('done');$('tleft').textContent=`${t.w}: time is up`;clearInterval(tick)}};
+upd();tick=setInterval(upd,1000);
+const ms=t.end-Date.now();if(ms>0)alarm=setTimeout(()=>ring(t.w),ms);
+};
+$('tstop').onclick=()=>{put(TKEY,null);showTimer()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)showTimer()});
+
+list.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const u=a.dataset.u;counts[u]=cnt(u)+1;save();a.querySelector('.c b').textContent=cnt(u);tot.textContent=+tot.textContent+1;
+if(mode){put(TKEY,JSON.stringify({w:a.dataset.w,end:Date.now()+mode*1000}));showTimer()}
+setTimeout(paint,500)});
+const rb=$('reset'),cf=$('confirm');let armed=false;
+rb.addEventListener('click',()=>{if(!armed){armed=true;cf.hidden=false;rb.textContent='Yes, reset';return}counts={};save();page=0;paint();armed=false;cf.hidden=true;rb.textContent='Reset counters'});
+paintModes();paint();showTimer();
 }
 </script>
 </body>
