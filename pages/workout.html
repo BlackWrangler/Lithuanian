@@ -88,7 +88,7 @@ const paintModes=()=>modes.querySelectorAll('button').forEach(b=>b.setAttribute(
 modes.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=+b.dataset.s;put(MKEY,mode);paintModes();
 if(mode&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()});
 const beep=()=>{try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;o.connect(g);g.connect(c.destination);g.gain.value=.2;o.start();o.stop(c.currentTime+.6)}catch(e){}if(navigator.vibrate)navigator.vibrate([300,150,300])};
-const ring=w=>{beep();if(sw&&'Notification' in window&&Notification.permission==='granted')sw.showNotification('Time is up',{body:`${w}: move on to the next drill`,tag:'drill',renotify:true,vibrate:[300,150,300,150,300]})};
+const ring=w=>{if(!snd)beep();if(sw&&'Notification' in window&&Notification.permission==='granted')sw.showNotification('Time is up',{body:`${w}: move on to the next drill`,tag:'drill',renotify:true,vibrate:[300,150,300,150,300]})};
 const showTimer=()=>{
 clearInterval(tick);clearTimeout(alarm);
 let t;try{t=JSON.parse(get(TKEY))}catch(e){}
@@ -100,11 +100,21 @@ else{box.classList.add('done');$('tleft').textContent=`${t.w}: time is up`;clear
 upd();tick=setInterval(upd,1000);
 const ms=t.end-Date.now();if(ms>0)alarm=setTimeout(()=>ring(t.w),ms);
 };
-$('tstop').onclick=()=>{put(TKEY,null);showTimer()};
+// Sound: a tap starts a sound file of silence ending in beeps, so the beep plays on time
+// even while Chrome is in the background (Chrome keeps started audio playing).
+let snd=null;
+const wav=sec=>{const r=8000,beep=r*0.4,gap=r*0.2,n=sec*r+3*(beep+gap),b=new Uint8Array(44+n),v=new DataView(b.buffer);
+const w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,r,true);v.setUint32(28,r,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+b.fill(128,44);for(let k=0;k<3;k++){const o=44+sec*r+k*(beep+gap);for(let i=0;i<beep;i++)b[o+i]=128+Math.round(100*Math.sin(2*Math.PI*880*i/r))}
+return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
+const startSound=sec=>{stopSound();snd=new Audio(wav(sec));snd.play().catch(()=>{})};
+const stopSound=()=>{if(snd){snd.pause();URL.revokeObjectURL(snd.src);snd=null}};
+$('tstop').onclick=()=>{put(TKEY,null);stopSound();showTimer()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)showTimer()});
 
 list.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const u=a.dataset.u;counts[u]=cnt(u)+1;save();a.querySelector('.c b').textContent=cnt(u);tot.textContent=+tot.textContent+1;
-if(mode){put(TKEY,JSON.stringify({w:a.dataset.w,end:Date.now()+mode*1000}));showTimer()}
+if(mode){put(TKEY,JSON.stringify({w:a.dataset.w,end:Date.now()+mode*1000}));startSound(mode);showTimer()}
 setTimeout(paint,500)});
 const rb=$('reset'),cf=$('confirm');let armed=false;
 rb.addEventListener('click',()=>{if(!armed){armed=true;cf.hidden=false;rb.textContent='Yes, reset';return}counts={};save();page=0;paint();armed=false;cf.hidden=true;rb.textContent='Reset counters'});
