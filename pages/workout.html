@@ -29,21 +29,27 @@ button{margin-top:20px;min-height:44px;padding:0 18px;font:inherit;font-size:16p
 </main>
 <script>
 {
-const web=["gemini.google.com/share/58a25cee15a91df7b017f994ffbcbba2","gemini.google.com/share/acc5e01a1bfcc949e22755b1f732cade","gemini.google.com/share/3c1a440b21fb2896b63dbe6fbcfb2868","gemini.google.com/share/d1a93deaa63613ff9f930c6a3ba6a651","gemini.google.com/share/8169ec83c6365ad95e41878c68a579d0"];
-const links=web.map(p=>'https://'+p);
-const KEY='workoutDrillCounts';
-let counts=links.map(()=>0);
-try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))counts=links.map((_,i)=>+s[i]||0)}catch(e){}
+const drills=[
+["gavėjas","https://gemini.google.com/app/01c2b3dfcaada739"],
+["parduoti","https://gemini.google.com/app/46d90f0c0a4f763f"],
+["kojinės","https://gemini.google.com/app/f1dc3e2d02b5452c"],
+["lengvas","https://gemini.google.com/app/ade71fef0633ed04"],
+["vertimo","https://gemini.google.com/app/4647339850e8f45d"]
+];
+const KEY='workoutDrillCounts2';
+let counts=drills.map(()=>0);
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))counts=drills.map((_,i)=>+s[i]||0)}catch(e){}
 const list=document.getElementById('list'),tot=document.getElementById('tot');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(counts))}catch(e){}};
-const render=()=>{
-list.innerHTML=links.map((u,i)=>`<li><a href="${u}" data-i="${i}"><span class="n">${i+1}</span>Drill ${i+1}<span class="c"><b>${counts[i]}</b>×</span></a></li>`).join('');
+const paint=()=>{
+list.querySelectorAll('a').forEach((a,i)=>{a.querySelector('.c b').textContent=counts[i]});
 tot.textContent=counts.reduce((a,b)=>a+b,0);
 };
-list.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;counts[+a.dataset.i]++;save();render()});
+list.innerHTML=drills.map(([w,u],i)=>`<li><a href="${u}" data-i="${i}"><span class="n">${i+1}</span>${w}<span class="c"><b>0</b>×</span></a></li>`).join('');
+list.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;counts[+a.dataset.i]++;save();paint()});
 const rb=document.getElementById('reset'),cf=document.getElementById('confirm');let armed=false;
-rb.addEventListener('click',()=>{if(!armed){armed=true;cf.hidden=false;rb.textContent='Yes, reset';return}counts=links.map(()=>0);save();render();armed=false;cf.hidden=true;rb.textContent='Reset counters'});
-render();
+rb.addEventListener('click',()=>{if(!armed){armed=true;cf.hidden=false;rb.textContent='Yes, reset';return}counts=drills.map(()=>0);save();paint();armed=false;cf.hidden=true;rb.textContent='Reset counters'});
+paint();
 }
 </script>
 </body>
