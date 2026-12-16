@@ -29,6 +29,7 @@ jobs:
         run: |
           mkdir -p site
           python3 scripts/build.py words.csv site
+          cp -r pages/. site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

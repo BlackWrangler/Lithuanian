@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workout drills</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#eafaf2);--acc:#00a862;--mist:light-dark(#eafaf2,#0f2419)}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:640px;margin:0 auto;padding:32px 16px}
+header{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+h1{font-size:36px;line-height:1.05;margin:0}
+.total{font-size:15px}.total b{font-size:32px;color:var(--acc);margin-right:6px}
+ol{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+a{display:flex;align-items:center;gap:16px;min-height:72px;padding:16px 20px;background:var(--mist);color:var(--ink);text-decoration:none;border-radius:14px;font-size:20px;font-weight:600}
+.n{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;flex:none}
+.c{margin-left:auto;font-size:15px;font-weight:500;white-space:nowrap}
+.c b{font-size:26px;margin-right:4px}
+button{margin-top:20px;min-height:44px;padding:0 18px;font:inherit;font-size:16px;border:2px solid var(--acc);background:transparent;color:var(--ink);border-radius:10px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Workout drills</h1><div class="total"><b id="tot">0</b>opens in total</div></header>
+<ol id="list"></ol>
+<button id="reset" type="button">Reset counters</button>
+<p id="confirm" hidden>Tap again to reset all counters.</p>
+</main>
+<script>
+{
+const web=["gemini.google.com/share/58a25cee15a91df7b017f994ffbcbba2","gemini.google.com/share/acc5e01a1bfcc949e22755b1f732cade","gemini.google.com/share/3c1a440b21fb2896b63dbe6fbcfb2868","gemini.google.com/share/d1a93deaa63613ff9f930c6a3ba6a651","gemini.google.com/share/8169ec83c6365ad95e41878c68a579d0"];
+const android=/Android/i.test(navigator.userAgent);
+const links=web.map(p=>android?`intent://${p}#Intent;scheme=https;package=com.google.android.apps.bard;S.browser_fallback_url=${encodeURIComponent('https://'+p)};end`:'https://'+p);
+const KEY='workoutDrillCounts';
+let counts=links.map(()=>0);
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))counts=links.map((_,i)=>+s[i]||0)}catch(e){}
+const list=document.getElementById('list'),tot=document.getElementById('tot');
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(counts))}catch(e){}};
+const render=()=>{
+list.innerHTML=links.map((u,i)=>`<li><a href="${u}" data-i="${i}"><span class="n">${i+1}</span>Drill ${i+1}<span class="c"><b>${counts[i]}</b>×</span></a></li>`).join('');
+tot.textContent=counts.reduce((a,b)=>a+b,0);
+};
+list.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;counts[+a.dataset.i]++;save();render()});
+const rb=document.getElementById('reset'),cf=document.getElementById('confirm');let armed=false;
+rb.addEventListener('click',()=>{if(!armed){armed=true;cf.hidden=false;rb.textContent='Yes, reset';return}counts=links.map(()=>0);save();render();armed=false;cf.hidden=true;rb.textContent='Reset counters'});
+render();
+}
+</script>
+</body>
+</html>
